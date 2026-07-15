@@ -1,0 +1,25 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "com.nerocrux.claude-usage",
+  "Name": "Claude Usage",
+  "Version": "0.1.0.0",
+  "Author": "nerocrux",
+  "Description": "Shows remaining Claude Code 5h/7d rate limit percentage",
+  "Icon": "imgs/plugin-icon",
+  "SDKVersion": 2,
+  "Software": { "MinimumVersion": "6.5" },
+  "OS": [{ "Platform": "windows", "MinimumVersion": "10" }],
+  "Nodejs": { "Version": "20", "Debug": "disabled" },
+  "CodePath": "bin/plugin.js",
+  "Actions": [
+    {
+      "UUID": "com.nerocrux.claude-usage.usage",
+      "Name": "Claude Usage",
+      "Icon": "imgs/action-icon",
+      "Tooltip": "Remaining 5h/7d Claude rate limit",
+      "PropertyInspectorPath": "ui/property-inspector.html",
+      "Controllers": ["Keypad"],
+      "States": [{ "Image": "imgs/action-icon" }]
+    }
+  ]
+}
