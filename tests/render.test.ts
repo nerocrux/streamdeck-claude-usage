@@ -28,6 +28,9 @@ describe("formatResetIn", () => {
   it("formats hours plus minutes under a day", () => {
     expect(formatResetIn("2026-07-15T03:15:00Z", NOW)).toBe("in 3h 15m");
   });
+  it("normalizes hour carry at the day boundary to 1d", () => {
+    expect(formatResetIn("2026-07-15T23:59:59.001Z", NOW)).toBe("in 1d");
+  });
   it("formats exact days at 24h and beyond without hours", () => {
     expect(formatResetIn("2026-07-18T00:00:00Z", NOW)).toBe("in 3d");
   });

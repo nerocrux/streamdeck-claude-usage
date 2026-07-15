@@ -26,7 +26,10 @@ export function formatResetIn(resetsAt: string | null, nowMs: number): string {
       hours += 1;
       minutes = 0;
     }
-    return minutes > 0 ? `in ${hours}h ${minutes}m` : `in ${hours}h`;
+    if (hours < 24) {
+      return minutes > 0 ? `in ${hours}h ${minutes}m` : `in ${hours}h`;
+    }
+    return "in 1d";
   }
   let days = Math.floor(diff / DAY);
   let hours = Math.ceil((diff - days * DAY) / HOUR);
@@ -41,8 +44,8 @@ function bar(y: number, remaining: number, warnThreshold: number): string {
   const color = remaining < warnThreshold ? RED : GREEN;
   const width = Math.round((W - 24) * remaining / 100);
   return (
-    `<rect x="12" y="${y}" width="${W - 24}" height="12" rx="4" fill="#333350"/>` +
-    `<rect x="12" y="${y}" width="${width}" height="12" rx="4" fill="${color}"/>`
+    `<rect x="12" y="${y}" width="${W - 24}" height="10" rx="4" fill="#333350"/>` +
+    `<rect x="12" y="${y}" width="${width}" height="10" rx="4" fill="${color}"/>`
   );
 }
 
