@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <script src="sdpi-components.js"></script>
+</head>
+<body>
+  <sdpi-item label="Credentials Path">
+    <sdpi-textfield setting="credentialsPath"
+      placeholder="\\wsl$\Ubuntu\home\nerocrux\.claude\.credentials.json"></sdpi-textfield>
+  </sdpi-item>
+  <sdpi-item label="Interval (sec)">
+    <sdpi-range setting="intervalSeconds" min="30" max="600" step="30" default="60" showvalue></sdpi-range>
+  </sdpi-item>
+  <sdpi-item label="Warn Threshold (%)">
+    <sdpi-range setting="warnThreshold" min="5" max="50" step="5" default="20" showvalue></sdpi-range>
+  </sdpi-item>
+</body>
+</html>
