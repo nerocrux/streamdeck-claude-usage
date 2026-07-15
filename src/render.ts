@@ -1,0 +1,70 @@
+import type { UsageSnapshot, UsageErrorKind } from "./usage-client";
+
+const W = 144;
+const GREEN = "#4caf7d";
+const RED = "#e05555";
+const BG = "#1a1a2e";
+const FG = "#eeeeee";
+const DIM = "#9999aa";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+export function formatResetIn(resetsAt: string | null, nowMs: number): string {
+  if (!resetsAt) return "";
+  const diff = Date.parse(resetsAt) - nowMs;
+  if (Number.isNaN(diff)) return "";
+  if (diff <= 0) return "now";
+  if (diff < HOUR) return `in ${Math.ceil(diff / MIN)}m`;
+  if (diff < 48 * HOUR) return `in ${Math.ceil(diff / HOUR)}h`;
+  return `in ${Math.ceil(diff / DAY)}d`;
+}
+
+function bar(y: number, remaining: number, warnThreshold: number): string {
+  const color = remaining < warnThreshold ? RED : GREEN;
+  const width = Math.round((W - 24) * remaining / 100);
+  return (
+    `<rect x="12" y="${y}" width="${W - 24}" height="12" rx="4" fill="#333350"/>` +
+    `<rect x="12" y="${y}" width="${width}" height="12" rx="4" fill="${color}"/>`
+  );
+}
+
+function toDataUrl(inner: string): string {
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}">` +
+    `<rect width="${W}" height="${W}" fill="${BG}"/>` + inner + `</svg>`;
+  return "data:image/svg+xml;base64," + Buffer.from(svg, "utf8").toString("base64");
+}
+
+const FONT = `font-family="sans-serif" font-weight="bold"`;
+
+function row(labelY: number, barY: number, resetY: number, label: string, remaining: number, resetsAt: string | null, warnThreshold: number, nowMs: number): string {
+  const reset = formatResetIn(resetsAt, nowMs);
+  return (
+    `<text x="12" y="${labelY}" ${FONT} font-size="20" fill="${FG}">${label}</text>` +
+    `<text x="${W - 12}" y="${labelY}" ${FONT} font-size="20" fill="${FG}" text-anchor="end">${remaining}%</text>` +
+    bar(barY, remaining, warnThreshold) +
+    (reset ? `<text x="${W - 12}" y="${resetY}" font-family="sans-serif" font-size="13" fill="${DIM}" text-anchor="end">${reset}</text>` : "")
+  );
+}
+
+export function renderUsage(u: UsageSnapshot, warnThreshold: number, nowMs: number): string {
+  return toDataUrl(
+    row(26, 34, 62, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
+    row(96, 104, 132, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs)
+  );
+}
+
+const ERROR_LABELS: Record<UsageErrorKind, string> = {
+  "no-file": "NO FILE",
+  token: "TOKEN",
+  api: "API"
+};
+
+export function renderError(kind: UsageErrorKind): string {
+  return toDataUrl(
+    `<text x="${W / 2}" y="64" ${FONT} font-size="34" fill="${RED}" text-anchor="middle">ERR</text>` +
+    `<text x="${W / 2}" y="98" ${FONT} font-size="20" fill="${FG}" text-anchor="middle">${ERROR_LABELS[kind]}</text>`
+  );
+}

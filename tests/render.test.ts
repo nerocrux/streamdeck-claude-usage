@@ -1,0 +1,63 @@
+import { describe, it, expect } from "vitest";
+import { renderUsage, renderError, formatResetIn } from "../src/render";
+
+function decode(dataUrl: string): string {
+  expect(dataUrl.startsWith("data:image/svg+xml;base64,")).toBe(true);
+  return Buffer.from(dataUrl.split(",")[1], "base64").toString("utf8");
+}
+
+const NOW = Date.parse("2026-07-15T00:00:00Z");
+const snap = (over: Partial<Parameters<typeof renderUsage>[0]> = {}) => ({
+  fiveHourRemaining: 72,
+  sevenDayRemaining: 45,
+  fiveHourResetsAt: "2026-07-15T02:00:00Z",
+  sevenDayResetsAt: "2026-07-18T00:00:00Z",
+  ...over
+});
+
+describe("formatResetIn", () => {
+  it("formats minutes under an hour", () => {
+    expect(formatResetIn("2026-07-15T00:35:00Z", NOW)).toBe("in 35m");
+  });
+  it("formats hours under 48h", () => {
+    expect(formatResetIn("2026-07-15T02:00:00Z", NOW)).toBe("in 2h");
+  });
+  it("formats days at 48h and beyond", () => {
+    expect(formatResetIn("2026-07-18T00:00:00Z", NOW)).toBe("in 3d");
+  });
+  it("returns now when already passed", () => {
+    expect(formatResetIn("2026-07-14T23:00:00Z", NOW)).toBe("now");
+  });
+  it("returns empty string for null", () => {
+    expect(formatResetIn(null, NOW)).toBe("");
+  });
+});
+
+describe("renderUsage", () => {
+  it("shows both percentages and reset times", () => {
+    const svg = decode(renderUsage(snap(), 20, NOW));
+    expect(svg).toContain("5h");
+    expect(svg).toContain("72%");
+    expect(svg).toContain("7d");
+    expect(svg).toContain("45%");
+    expect(svg).toContain("in 2h");
+    expect(svg).toContain("in 3d");
+  });
+  it("uses warning color below threshold", () => {
+    const svg = decode(renderUsage(snap({ fiveHourRemaining: 10 }), 20, NOW));
+    expect(svg).toContain("#e05555"); // 5h bar red
+    expect(svg).toContain("#4caf7d"); // 7d bar green
+  });
+  it("omits reset text when resetsAt is null", () => {
+    const svg = decode(renderUsage(snap({ fiveHourResetsAt: null, sevenDayResetsAt: null }), 20, NOW));
+    expect(svg).not.toContain("in ");
+  });
+});
+
+describe("renderError", () => {
+  it("shows error label", () => {
+    const svg = decode(renderError("no-file"));
+    expect(svg).toContain("ERR");
+    expect(svg).toContain("NO FILE");
+  });
+});
