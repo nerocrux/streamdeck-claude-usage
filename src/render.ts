@@ -64,21 +64,23 @@ function row(labelY: number, barY: number, resetY: number, label: string, remain
     `<text x="12" y="${labelY}" ${FONT} font-size="19" fill="${FG}">${label}</text>` +
     `<text x="${W - 12}" y="${labelY}" ${FONT} font-size="19" fill="${FG}" text-anchor="end">${remaining}%</text>` +
     bar(barY, remaining, warnThreshold) +
-    (reset ? `<text x="${W - 12}" y="${resetY}" font-family="sans-serif" font-size="16" fill="${DIM}" text-anchor="end">${reset}</text>` : "")
+    (reset ? `<text x="${W - 12}" y="${resetY}" font-family="sans-serif" font-size="20" fill="${DIM}" text-anchor="end">${reset}</text>` : "")
+  );
+}
+
+function rows(u: UsageSnapshot, warnThreshold: number, nowMs: number): string {
+  return (
+    row(22, 28, 60, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
+    row(88, 94, 126, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs)
   );
 }
 
 export function renderUsage(u: UsageSnapshot, warnThreshold: number, nowMs: number): string {
-  return toDataUrl(
-    row(24, 30, 58, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
-    row(94, 100, 128, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs)
-  );
+  return toDataUrl(rows(u, warnThreshold, nowMs));
 }
 
 export function renderUsageStale(u: UsageSnapshot, warnThreshold: number, nowMs: number, marker: string): string {
-  const content =
-    row(24, 30, 58, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
-    row(94, 100, 128, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs);
+  const content = rows(u, warnThreshold, nowMs);
   return toDataUrl(
     `<g opacity="0.45">${content}</g>` +
     `<text x="${W / 2}" y="14" font-family="sans-serif" font-weight="bold" font-size="12" fill="${RED}" text-anchor="middle">${marker}</text>`
