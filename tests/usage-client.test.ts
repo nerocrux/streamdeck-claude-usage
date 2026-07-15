@@ -70,4 +70,35 @@ describe("fetchUsage", () => {
     expect(err.kind).toBe("api");
     expect(err.name).toBe("UsageClientError");
   });
+
+  it("throws UsageClientError with kind 'rate-limited' and retryAfterSeconds on 429 with Retry-After", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "usage-client-test-"));
+    const credPath = join(dir, ".credentials.json");
+    await writeFile(credPath, JSON.stringify({ claudeAiOauth: { accessToken: "sk-ant-oat-test" } }));
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("rate limited", {
+      status: 429,
+      headers: { "Retry-After": "30" }
+    })));
+
+    const err = await fetchUsage(credPath).catch((e) => e);
+    expect(err).toBeInstanceOf(UsageClientError);
+    expect(err.kind).toBe("rate-limited");
+    expect(err.retryAfterSeconds).toBe(30);
+  });
+
+  it("throws UsageClientError with kind 'rate-limited' and no retryAfterSeconds when header absent", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "usage-client-test-"));
+    const credPath = join(dir, ".credentials.json");
+    await writeFile(credPath, JSON.stringify({ claudeAiOauth: { accessToken: "sk-ant-oat-test" } }));
+
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("rate limited", {
+      status: 429
+    })));
+
+    const err = await fetchUsage(credPath).catch((e) => e);
+    expect(err).toBeInstanceOf(UsageClientError);
+    expect(err.kind).toBe("rate-limited");
+    expect(err.retryAfterSeconds).toBeUndefined();
+  });
 });

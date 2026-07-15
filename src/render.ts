@@ -56,20 +56,21 @@ export function renderUsage(u: UsageSnapshot, warnThreshold: number, nowMs: numb
   );
 }
 
-export function renderUsageStale(u: UsageSnapshot, warnThreshold: number, nowMs: number): string {
+export function renderUsageStale(u: UsageSnapshot, warnThreshold: number, nowMs: number, marker: string): string {
   const content =
     row(26, 34, 62, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
     row(96, 104, 132, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs);
   return toDataUrl(
     `<g opacity="0.45">${content}</g>` +
-    `<text x="${W / 2}" y="14" font-family="sans-serif" font-weight="bold" font-size="12" fill="${RED}" text-anchor="middle">API!</text>`
+    `<text x="${W / 2}" y="14" font-family="sans-serif" font-weight="bold" font-size="12" fill="${RED}" text-anchor="middle">${marker}</text>`
   );
 }
 
 const ERROR_LABELS: Record<UsageErrorKind, string> = {
   "no-file": "NO FILE",
   token: "TOKEN",
-  api: "API"
+  api: "API",
+  "rate-limited": "LIMIT"
 };
 
 export function renderError(kind: UsageErrorKind): string {

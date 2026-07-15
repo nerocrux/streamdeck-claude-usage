@@ -56,14 +56,18 @@ describe("renderUsage", () => {
 
 describe("renderUsageStale", () => {
   it("dims content and shows API marker while keeping percentages", () => {
-    const svg = decode(renderUsageStale(snap(), 20, NOW));
+    const svg = decode(renderUsageStale(snap(), 20, NOW, "API!"));
     expect(svg).toContain("opacity=\"0.45\"");
     expect(svg).toContain("API!");
     expect(svg).toContain("72%");
     expect(svg).toContain("45%");
   });
+  it("shows the LIMIT marker when rate-limited", () => {
+    const svg = decode(renderUsageStale(snap(), 20, NOW, "LIMIT"));
+    expect(svg).toContain("LIMIT");
+  });
   it("still applies warning color below threshold", () => {
-    const svg = decode(renderUsageStale(snap({ fiveHourRemaining: 10 }), 20, NOW));
+    const svg = decode(renderUsageStale(snap({ fiveHourRemaining: 10 }), 20, NOW, "API!"));
     expect(svg).toContain("#e05555");
     expect(svg).toContain("#4caf7d");
   });
@@ -74,5 +78,9 @@ describe("renderError", () => {
     const svg = decode(renderError("no-file"));
     expect(svg).toContain("ERR");
     expect(svg).toContain("NO FILE");
+  });
+  it("shows LIMIT label for rate-limited", () => {
+    const svg = decode(renderError("rate-limited"));
+    expect(svg).toContain("LIMIT");
   });
 });

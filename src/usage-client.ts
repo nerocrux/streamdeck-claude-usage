@@ -6,11 +6,11 @@ export type UsageSnapshot = {
   fiveHourResetsAt: string | null;
   sevenDayResetsAt: string | null;
 };
-export type UsageErrorKind = "no-file" | "token" | "api";
+export type UsageErrorKind = "no-file" | "token" | "api" | "rate-limited";
 export type UsageError = { kind: UsageErrorKind };
 
 export class UsageClientError extends Error {
-  constructor(public kind: UsageErrorKind, message: string) {
+  constructor(public kind: UsageErrorKind, message: string, public retryAfterSeconds?: number) {
     super(message);
     this.name = "UsageClientError";
   }
@@ -74,6 +74,11 @@ export async function fetchUsage(credentialsPath: string): Promise<UsageSnapshot
   }
   if (res.status === 401 || res.status === 403) {
     throw new UsageClientError("token", `auth failed: ${res.status}`);
+  }
+  if (res.status === 429) {
+    const header = res.headers.get("Retry-After");
+    const retryAfterSeconds = header !== null && /^\d+$/.test(header) ? parseInt(header, 10) : undefined;
+    throw new UsageClientError("rate-limited", "usage API returned 429", retryAfterSeconds);
   }
   if (!res.ok) {
     throw new UsageClientError("api", `usage API returned ${res.status}`);
