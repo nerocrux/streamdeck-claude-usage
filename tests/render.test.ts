@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { renderUsage, renderError, formatResetIn } from "../src/render";
+import { renderUsage, renderUsageStale, renderError, formatResetIn } from "../src/render";
 
 function decode(dataUrl: string): string {
   expect(dataUrl.startsWith("data:image/svg+xml;base64,")).toBe(true);
@@ -51,6 +51,21 @@ describe("renderUsage", () => {
   it("omits reset text when resetsAt is null", () => {
     const svg = decode(renderUsage(snap({ fiveHourResetsAt: null, sevenDayResetsAt: null }), 20, NOW));
     expect(svg).not.toContain("in ");
+  });
+});
+
+describe("renderUsageStale", () => {
+  it("dims content and shows API marker while keeping percentages", () => {
+    const svg = decode(renderUsageStale(snap(), 20, NOW));
+    expect(svg).toContain("opacity=\"0.45\"");
+    expect(svg).toContain("API!");
+    expect(svg).toContain("72%");
+    expect(svg).toContain("45%");
+  });
+  it("still applies warning color below threshold", () => {
+    const svg = decode(renderUsageStale(snap({ fiveHourRemaining: 10 }), 20, NOW));
+    expect(svg).toContain("#e05555");
+    expect(svg).toContain("#4caf7d");
   });
 });
 
