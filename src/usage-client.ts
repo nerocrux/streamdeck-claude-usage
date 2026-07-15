@@ -1,12 +1,18 @@
 import { readFile } from "node:fs/promises";
 
-export type UsageSnapshot = { fiveHourRemaining: number; sevenDayRemaining: number };
+export type UsageSnapshot = {
+  fiveHourRemaining: number;
+  sevenDayRemaining: number;
+  fiveHourResetsAt: string | null;
+  sevenDayResetsAt: string | null;
+};
 export type UsageErrorKind = "no-file" | "token" | "api";
 export type UsageError = { kind: UsageErrorKind };
 
 export class UsageClientError extends Error {
   constructor(public kind: UsageErrorKind, message: string) {
     super(message);
+    this.name = "UsageClientError";
   }
 }
 
@@ -31,11 +37,17 @@ function toRemaining(utilization: unknown): number {
   return Math.round(Math.min(100, Math.max(0, 100 - utilization)));
 }
 
+function toResetsAt(value: unknown): string | null {
+  return typeof value === "string" ? value : null;
+}
+
 export function parseUsageResponse(body: unknown): UsageSnapshot {
   const b = body as any;
   return {
     fiveHourRemaining: toRemaining(b?.five_hour?.utilization),
-    sevenDayRemaining: toRemaining(b?.seven_day?.utilization)
+    sevenDayRemaining: toRemaining(b?.seven_day?.utilization),
+    fiveHourResetsAt: toResetsAt(b?.five_hour?.resets_at),
+    sevenDayResetsAt: toResetsAt(b?.seven_day?.resets_at)
   };
 }
 
@@ -66,5 +78,11 @@ export async function fetchUsage(credentialsPath: string): Promise<UsageSnapshot
   if (!res.ok) {
     throw new UsageClientError("api", `usage API returned ${res.status}`);
   }
-  return parseUsageResponse(await res.json());
+  let body: unknown;
+  try {
+    body = await res.json();
+  } catch (e) {
+    throw new UsageClientError("api", `usage API returned non-JSON body: ${e}`);
+  }
+  return parseUsageResponse(body);
 }
