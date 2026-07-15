@@ -156,7 +156,7 @@ git add -A && git commit -m "chore: scaffold Stream Deck plugin project"
 
 **Interfaces:**
 - Produces:
-  - `type UsageSnapshot = { fiveHourRemaining: number; sevenDayRemaining: number }`（0–100 の整数）
+  - `type UsageSnapshot = { fiveHourRemaining: number; sevenDayRemaining: number; fiveHourResetsAt: string | null; sevenDayResetsAt: string | null }`（% は 0–100 の整数、resetsAt は API の `resets_at` ISO 文字列そのまま・欠落時 null）
   - `type UsageError = { kind: "no-file" | "token" | "api" }`
   - `parseCredentials(json: string): string`（accessToken を返す。欠落時 throw `TokenError`）
   - `parseUsageResponse(body: unknown): UsageSnapshot`（不正形状で throw）
@@ -309,34 +309,68 @@ git commit -m "feat: add usage client for Claude OAuth usage API"
 - Test: `tests/render.test.ts`
 
 **Interfaces:**
-- Consumes: `UsageSnapshot`, `UsageErrorKind`（Task 2）
+- Consumes: `UsageSnapshot`（`fiveHourResetsAt` / `sevenDayResetsAt`: ISO 文字列 | null を含む）、`UsageErrorKind`（Task 2）
 - Produces:
-  - `renderUsage(u: UsageSnapshot, warnThreshold: number): string` — `data:image/svg+xml;base64,...` を返す
+  - `formatResetIn(resetsAt: string | null, nowMs: number): string` — `"in 35m"` / `"in 2h"` / `"in 3d"` / `"now"` / `""`（null 時）
+  - `renderUsage(u: UsageSnapshot, warnThreshold: number, nowMs: number): string` — `data:image/svg+xml;base64,...` を返す
   - `renderError(kind: UsageErrorKind): string` — 同上
 
 - [ ] **Step 1: 失敗するテストを書く** — `tests/render.test.ts`
 
 ```ts
 import { describe, it, expect } from "vitest";
-import { renderUsage, renderError } from "../src/render";
+import { renderUsage, renderError, formatResetIn } from "../src/render";
 
 function decode(dataUrl: string): string {
   expect(dataUrl.startsWith("data:image/svg+xml;base64,")).toBe(true);
   return Buffer.from(dataUrl.split(",")[1], "base64").toString("utf8");
 }
 
+const NOW = Date.parse("2026-07-15T00:00:00Z");
+const snap = (over: Partial<Parameters<typeof renderUsage>[0]> = {}) => ({
+  fiveHourRemaining: 72,
+  sevenDayRemaining: 45,
+  fiveHourResetsAt: "2026-07-15T02:00:00Z",
+  sevenDayResetsAt: "2026-07-18T00:00:00Z",
+  ...over
+});
+
+describe("formatResetIn", () => {
+  it("formats minutes under an hour", () => {
+    expect(formatResetIn("2026-07-15T00:35:00Z", NOW)).toBe("in 35m");
+  });
+  it("formats hours under 48h", () => {
+    expect(formatResetIn("2026-07-15T02:00:00Z", NOW)).toBe("in 2h");
+  });
+  it("formats days at 48h and beyond", () => {
+    expect(formatResetIn("2026-07-18T00:00:00Z", NOW)).toBe("in 3d");
+  });
+  it("returns now when already passed", () => {
+    expect(formatResetIn("2026-07-14T23:00:00Z", NOW)).toBe("now");
+  });
+  it("returns empty string for null", () => {
+    expect(formatResetIn(null, NOW)).toBe("");
+  });
+});
+
 describe("renderUsage", () => {
-  it("shows both percentages", () => {
-    const svg = decode(renderUsage({ fiveHourRemaining: 72, sevenDayRemaining: 45 }, 20));
+  it("shows both percentages and reset times", () => {
+    const svg = decode(renderUsage(snap(), 20, NOW));
     expect(svg).toContain("5h");
     expect(svg).toContain("72%");
     expect(svg).toContain("7d");
     expect(svg).toContain("45%");
+    expect(svg).toContain("in 2h");
+    expect(svg).toContain("in 3d");
   });
   it("uses warning color below threshold", () => {
-    const svg = decode(renderUsage({ fiveHourRemaining: 10, sevenDayRemaining: 45 }, 20));
+    const svg = decode(renderUsage(snap({ fiveHourRemaining: 10 }), 20, NOW));
     expect(svg).toContain("#e05555"); // 5h bar red
     expect(svg).toContain("#4caf7d"); // 7d bar green
+  });
+  it("omits reset text when resetsAt is null", () => {
+    const svg = decode(renderUsage(snap({ fiveHourResetsAt: null, sevenDayResetsAt: null }), 20, NOW));
+    expect(svg).not.toContain("in ");
   });
 });
 
@@ -364,13 +398,28 @@ const GREEN = "#4caf7d";
 const RED = "#e05555";
 const BG = "#1a1a2e";
 const FG = "#eeeeee";
+const DIM = "#9999aa";
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+export function formatResetIn(resetsAt: string | null, nowMs: number): string {
+  if (!resetsAt) return "";
+  const diff = Date.parse(resetsAt) - nowMs;
+  if (Number.isNaN(diff)) return "";
+  if (diff <= 0) return "now";
+  if (diff < HOUR) return `in ${Math.ceil(diff / MIN)}m`;
+  if (diff < 48 * HOUR) return `in ${Math.ceil(diff / HOUR)}h`;
+  return `in ${Math.ceil(diff / DAY)}d`;
+}
 
 function bar(y: number, remaining: number, warnThreshold: number): string {
   const color = remaining < warnThreshold ? RED : GREEN;
   const width = Math.round((W - 24) * remaining / 100);
   return (
-    `<rect x="12" y="${y}" width="${W - 24}" height="14" rx="4" fill="#333350"/>` +
-    `<rect x="12" y="${y}" width="${width}" height="14" rx="4" fill="${color}"/>`
+    `<rect x="12" y="${y}" width="${W - 24}" height="12" rx="4" fill="#333350"/>` +
+    `<rect x="12" y="${y}" width="${width}" height="12" rx="4" fill="${color}"/>`
   );
 }
 
@@ -383,14 +432,20 @@ function toDataUrl(inner: string): string {
 
 const FONT = `font-family="sans-serif" font-weight="bold"`;
 
-export function renderUsage(u: UsageSnapshot, warnThreshold: number): string {
+function row(labelY: number, barY: number, resetY: number, label: string, remaining: number, resetsAt: string | null, warnThreshold: number, nowMs: number): string {
+  const reset = formatResetIn(resetsAt, nowMs);
+  return (
+    `<text x="12" y="${labelY}" ${FONT} font-size="20" fill="${FG}">${label}</text>` +
+    `<text x="${W - 12}" y="${labelY}" ${FONT} font-size="20" fill="${FG}" text-anchor="end">${remaining}%</text>` +
+    bar(barY, remaining, warnThreshold) +
+    (reset ? `<text x="${W - 12}" y="${resetY}" font-family="sans-serif" font-size="13" fill="${DIM}" text-anchor="end">${reset}</text>` : "")
+  );
+}
+
+export function renderUsage(u: UsageSnapshot, warnThreshold: number, nowMs: number): string {
   return toDataUrl(
-    `<text x="12" y="34" ${FONT} font-size="22" fill="${FG}">5h</text>` +
-    `<text x="${W - 12}" y="34" ${FONT} font-size="22" fill="${FG}" text-anchor="end">${u.fiveHourRemaining}%</text>` +
-    bar(44, u.fiveHourRemaining, warnThreshold) +
-    `<text x="12" y="98" ${FONT} font-size="22" fill="${FG}">7d</text>` +
-    `<text x="${W - 12}" y="98" ${FONT} font-size="22" fill="${FG}" text-anchor="end">${u.sevenDayRemaining}%</text>` +
-    bar(108, u.sevenDayRemaining, warnThreshold)
+    row(26, 34, 62, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
+    row(96, 104, 132, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs)
   );
 }
 
@@ -490,7 +545,7 @@ export class UsageAction extends SingletonAction<Settings> {
     const warn = settings.warnThreshold ?? 20;
     try {
       const usage = await fetchUsage(path);
-      await actionRef.setImage(renderUsage(usage, warn));
+      await actionRef.setImage(renderUsage(usage, warn, Date.now()));
     } catch (e) {
       const kind = e instanceof UsageClientError ? e.kind : "api";
       await actionRef.setImage(renderError(kind));
