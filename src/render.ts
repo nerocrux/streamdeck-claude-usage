@@ -16,9 +16,25 @@ export function formatResetIn(resetsAt: string | null, nowMs: number): string {
   const diff = Date.parse(resetsAt) - nowMs;
   if (Number.isNaN(diff)) return "";
   if (diff <= 0) return "now";
-  if (diff < HOUR) return `in ${Math.ceil(diff / MIN)}m`;
-  if (diff < 48 * HOUR) return `in ${Math.ceil(diff / HOUR)}h`;
-  return `in ${Math.ceil(diff / DAY)}d`;
+  if (diff < HOUR) {
+    return `in ${Math.ceil(diff / MIN)}m`;
+  }
+  if (diff < DAY) {
+    let hours = Math.floor(diff / HOUR);
+    let minutes = Math.ceil((diff - hours * HOUR) / MIN);
+    if (minutes === 60) {
+      hours += 1;
+      minutes = 0;
+    }
+    return minutes > 0 ? `in ${hours}h ${minutes}m` : `in ${hours}h`;
+  }
+  let days = Math.floor(diff / DAY);
+  let hours = Math.ceil((diff - days * DAY) / HOUR);
+  if (hours === 24) {
+    days += 1;
+    hours = 0;
+  }
+  return hours > 0 ? `in ${days}d ${hours}h` : `in ${days}d`;
 }
 
 function bar(y: number, remaining: number, warnThreshold: number): string {
@@ -42,24 +58,24 @@ const FONT = `font-family="sans-serif" font-weight="bold"`;
 function row(labelY: number, barY: number, resetY: number, label: string, remaining: number, resetsAt: string | null, warnThreshold: number, nowMs: number): string {
   const reset = formatResetIn(resetsAt, nowMs);
   return (
-    `<text x="12" y="${labelY}" ${FONT} font-size="20" fill="${FG}">${label}</text>` +
-    `<text x="${W - 12}" y="${labelY}" ${FONT} font-size="20" fill="${FG}" text-anchor="end">${remaining}%</text>` +
+    `<text x="12" y="${labelY}" ${FONT} font-size="19" fill="${FG}">${label}</text>` +
+    `<text x="${W - 12}" y="${labelY}" ${FONT} font-size="19" fill="${FG}" text-anchor="end">${remaining}%</text>` +
     bar(barY, remaining, warnThreshold) +
-    (reset ? `<text x="${W - 12}" y="${resetY}" font-family="sans-serif" font-size="13" fill="${DIM}" text-anchor="end">${reset}</text>` : "")
+    (reset ? `<text x="${W - 12}" y="${resetY}" font-family="sans-serif" font-size="16" fill="${DIM}" text-anchor="end">${reset}</text>` : "")
   );
 }
 
 export function renderUsage(u: UsageSnapshot, warnThreshold: number, nowMs: number): string {
   return toDataUrl(
-    row(26, 34, 62, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
-    row(96, 104, 132, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs)
+    row(24, 30, 58, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
+    row(94, 100, 128, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs)
   );
 }
 
 export function renderUsageStale(u: UsageSnapshot, warnThreshold: number, nowMs: number, marker: string): string {
   const content =
-    row(26, 34, 62, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
-    row(96, 104, 132, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs);
+    row(24, 30, 58, "5h", u.fiveHourRemaining, u.fiveHourResetsAt, warnThreshold, nowMs) +
+    row(94, 100, 128, "7d", u.sevenDayRemaining, u.sevenDayResetsAt, warnThreshold, nowMs);
   return toDataUrl(
     `<g opacity="0.45">${content}</g>` +
     `<text x="${W / 2}" y="14" font-family="sans-serif" font-weight="bold" font-size="12" fill="${RED}" text-anchor="middle">${marker}</text>`

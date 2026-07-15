@@ -10,10 +10,25 @@
       placeholder="\\wsl$\Ubuntu\home\nerocrux\.claude\.credentials.json"></sdpi-textfield>
   </sdpi-item>
   <sdpi-item label="Interval (sec)">
-    <sdpi-range setting="intervalSeconds" min="60" max="900" step="30" default="180" showvalue></sdpi-range>
+    <sdpi-select setting="intervalSeconds" default="180">
+      <option value="60">60 (1 min)</option>
+      <option value="120">120 (2 min)</option>
+      <option value="180">180 (3 min)</option>
+      <option value="300">300 (5 min)</option>
+      <option value="600">600 (10 min)</option>
+      <option value="900">900 (15 min)</option>
+    </sdpi-select>
   </sdpi-item>
   <sdpi-item label="Warn Threshold (%)">
-    <sdpi-range setting="warnThreshold" min="5" max="50" step="5" default="20" showvalue></sdpi-range>
+    <sdpi-select setting="warnThreshold" default="20">
+      <option value="5">5%</option>
+      <option value="10">10%</option>
+      <option value="15">15%</option>
+      <option value="20">20%</option>
+      <option value="30">30%</option>
+      <option value="40">40%</option>
+      <option value="50">50%</option>
+    </sdpi-select>
   </sdpi-item>
 </body>
 </html>

@@ -19,11 +19,20 @@ describe("formatResetIn", () => {
   it("formats minutes under an hour", () => {
     expect(formatResetIn("2026-07-15T00:35:00Z", NOW)).toBe("in 35m");
   });
-  it("formats hours under 48h", () => {
+  it("rounds up seconds into minutes so it never shows 0m early", () => {
+    expect(formatResetIn("2026-07-15T00:01:30Z", NOW)).toBe("in 2m");
+  });
+  it("formats exact hours under a day without minutes", () => {
     expect(formatResetIn("2026-07-15T02:00:00Z", NOW)).toBe("in 2h");
   });
-  it("formats days at 48h and beyond", () => {
+  it("formats hours plus minutes under a day", () => {
+    expect(formatResetIn("2026-07-15T03:15:00Z", NOW)).toBe("in 3h 15m");
+  });
+  it("formats exact days at 24h and beyond without hours", () => {
     expect(formatResetIn("2026-07-18T00:00:00Z", NOW)).toBe("in 3d");
+  });
+  it("formats days plus hours at 24h and beyond", () => {
+    expect(formatResetIn("2026-07-17T03:00:00Z", NOW)).toBe("in 2d 3h");
   });
   it("returns now when already passed", () => {
     expect(formatResetIn("2026-07-14T23:00:00Z", NOW)).toBe("now");
